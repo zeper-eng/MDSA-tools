@@ -18,7 +18,6 @@ mdsa_tools.Data_gen_hbond.TrajectoryProcessor.create_system_representations : Bu
 
 '''
 
-from scipy.stats import gaussian_kde
 import numpy as np
 import os
 import matplotlib.pyplot as plt
@@ -1180,35 +1179,27 @@ def rmsd_lineplots(pandasdf=None, title='RMSD plot',
     return
 
 # Contour plots
-# Contour plots
 def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10, thresh=0, bw_adjust=.5,
-                            title=None, xlabel=None, ylabel=None, gridvisible=False, dpi=600,
-                            free_energy=False, temperature=300, gridsize=200, energy_max=5):
+                            title=None, xlabel=None, ylabel=None, gridvisible=False, dpi=600):
     """
-    Plot a density or relative free energy contour map over 2-D embedding
-    coordinates and save to disk.
+    Plot a density contour map over 2-D embedding coordinates and save to disk.
 
     Parameters
     ----------
     outfile_path : str or None
-        Output path including filename.
+        Output path (file name). If None, uses current working directory.
 
     embeddingspace_coordinates : numpy.ndarray of shape (n_samples, 2)
         The 2-D embedding coordinates (e.g., PCA/UMAP).
 
     levels : int or sequence, default=10
-        Number of contour levels or explicit contour levels.
-        For density plots, sequences represent iso-proportion levels.
-        For free energy plots, sequences represent energy levels
-        in kcal/mol.
+        Number of contour levels, or explicit iso-proportion levels.
 
     thresh : float, default=0
-        Lowest iso-proportion level to draw when levels is an integer.
-        Only used when free_energy is False.
+        Lowest iso-proportion level to draw when `levels` is an integer.
 
     bw_adjust : float, default=0.5
-        Bandwidth adjustment factor for Gaussian kernel density estimation.
-        Multiplies the default Scott bandwidth factor.
+        Bandwidth adjustment factor for KDE.
 
     title : str or None, default=None
         Plot title.
@@ -1220,24 +1211,7 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
         Whether to show the background grid.
 
     dpi : int, default=600
-        Dots per inch used when saving the figure.
-
-    free_energy : bool, default=False
-        If True, transform the estimated probability density into
-        relative free energy using Boltzmann inversion.
-        Otherwise, plot the original probability density contours.
-
-    temperature : float, default=300
-        Absolute temperature in Kelvin. Only used when free_energy
-        is True.
-
-    gridsize : int, default=200
-        Number of evaluation points along each embedding dimension.
-        Only used when free_energy is True.
-
-    energy_max : float, default=5
-        Upper displayed relative free energy in kcal/mol when levels
-        is an integer. Higher values are outside the displayed range.
+        Dots-per-inch used when saving the figure.
 
     Returns
     -------
@@ -1246,96 +1220,21 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
 
     Notes
     -----
-    - Density contours are generated using sns.kdeplot.
-    - Free energy contours are generated using scipy.stats.gaussian_kde
-      followed by Boltzmann inversion:
-
-          Delta G = -RT ln(rho / rho_max)
-
-      where R is the molar gas constant, T is absolute temperature,
-      rho is the estimated probability density, and rho_max is the
-      maximum estimated density on the evaluation grid.
-    - Relative free energies are reported in kcal/mol and shifted
-      so that the minimum displayed free energy is zero.
-    - Thermodynamic interpretation requires representative equilibrium
-      sampling.
-    - PCA is preferable to nonlinear embeddings such as UMAP for
-      interpreting projected free energy landscapes.
-    - Independently normalized surfaces describe relative free energies
-      within each distribution, not absolute free energy differences
-      between molecular systems.
+    Convenience wrapper over `sns.kdeplot` with filled contours and colorbar.
     """
-    outfile_path = outfile_path if outfile_path is not None else os.path.join(os.getcwd(), "contour.png")
+    outfile_path = outfile_path if outfile_path is not None else os.getcwd()
     gridvisible = gridvisible if gridvisible is not None else False
 
-    if not free_energy:
-        sns.kdeplot(
-            x=embeddingspace_coordinates[:, 0],
-            y=embeddingspace_coordinates[:, 1],
-            fill=True,
-            cmap="cividis",
-            levels=levels,
-            thresh=thresh,
-            bw_adjust=bw_adjust,
-            cbar=True
-        )
-
-    else:
-        if temperature <= 0:
-            raise ValueError("Temperature must be greater than zero.")
-
-        # Gaussian kernel density estimation
-        kde = gaussian_kde(embeddingspace_coordinates.T)
-        kde.set_bandwidth(kde.factor * bw_adjust)
-
-        # Generate evaluation grid
-        padding = 3 * np.sqrt(np.diag(kde.covariance)) #grab standad deviations of each gaussian and extend plotting region by 3 of them
-
-        x = np.linspace(
-            embeddingspace_coordinates[:, 0].min() - padding[0],
-            embeddingspace_coordinates[:, 0].max() + padding[0],
-            gridsize
-        )
-
-        y = np.linspace(
-            embeddingspace_coordinates[:, 1].min() - padding[1],
-            embeddingspace_coordinates[:, 1].max() + padding[1],
-            gridsize
-        )
-
-        X, Y = np.meshgrid(x, y)
-        positions = np.vstack([X.ravel(), Y.ravel()])
-
-
-
-        # basically all of this is a more numerically stable way of achieving
-        # G = -R * temperature * np.log(density)
-        # G = G - G.min()
-
-
-        # Evaluate log probability density
-        log_density = kde.logpdf(positions).reshape(X.shape)
-
-        # Boltzmann inversion (kcal/mol)
-        # G=-RTlnP+C
-        # The same probability ratio corresponds to different free energy differences at different temperatures
-        R = 0.001987204
-        G = -R * temperature * (log_density - log_density.max())
-
-        # Plot relative free energy
-        # bc ln(a) -ln(b) = ln(a/b)
-        # the above is equivalent to deltaG=-RTln(P/p_max)
-        
-        energy_levels = np.linspace(0, energy_max, levels) if isinstance(levels, int) else levels
-
-        contour = plt.contourf(
-            X, Y, G,
-            levels=energy_levels,
-            cmap="cividis",
-            extend="max"
-        )
-
-        plt.colorbar(contour, label="Relative free energy (kcal/mol)")
+    sns.kdeplot(
+        x=embeddingspace_coordinates[:, 0],
+        y=embeddingspace_coordinates[:, 1],
+        fill=True,
+        cmap="cividis",
+        levels=levels,
+        thresh=thresh,
+        bw_adjust=bw_adjust,
+        cbar=True
+    )
 
     ax = plt.gca()
     for spine in ax.spines.values():
@@ -1352,4 +1251,3 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
     plt.savefig(outfile_path, dpi=dpi)
     plt.close()
     return
-

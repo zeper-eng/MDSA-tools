@@ -43,19 +43,20 @@ def test_visualize_reduction_saves_file(tmp_path, small_embedding, less_than_256
 
 def test_replicatemap_from_labels_saves_png(tmp_path, simple_labels_and_frames):
     labels, frame_list = simple_labels_and_frames
-    out = tmp_path 
+    out_prefix = tmp_path / "labels"
 
     vz.replicatemap_from_labels(
         labels=labels,
         frame_list=frame_list,
-        savepath=out,   
+        savepath=out_prefix,
         title="Replicate Map Test",
         xlabel="Frame",
         ylabel="Replicate",
         cmap=None,
     )
 
-    assert out.exists(), "replicatemap_from_labels did not create the output file"
+    out = tmp_path / "labels_replicate_map.png"
+    assert out.is_file(), "replicatemap_from_labels did not create the output file"
     assert out.stat().st_size > 0, "output image is empty"
 
 
@@ -228,3 +229,32 @@ def test_get_Circos_coordinates_and_mdcircos_graph(tmp_path):
 def test_bubbleplots_manifold_learning(tmp_path,analyzer):
     fillerdf=analyzer.perform_optimized_UMAP_local(max_neighbors=5,min_neighbors=2,eval_n=2)
     vz.bubble_grid_manifoldlearning(fillerdf,tmp_path)
+
+
+def test_visualize_reduction_shares_colorbar_across_subplots(tmp_path, small_embedding):
+    fig, axes = plt.subplots(1, 2)
+    norm = matplotlib.colors.Normalize(vmin=0, vmax=1)
+    unused_output = tmp_path / "subplot.png"
+    try:
+        for ax in axes:
+            vz.visualize_reduction(
+                small_embedding[:3],
+                color_mappings=[0, 1, 1],
+                color_palette=["blue", "orange"],
+                savepath=unused_output,
+                ax=ax,
+                norm=norm,
+                global_colorbar=True,
+                global_colorbar_ticks=[0, 1],
+                cbar_label="System",
+            )
+
+        assert len(fig.axes) == 3  # Two panels and one shared colorbar.
+        assert all(ax.collections[0].norm is norm for ax in axes)
+        assert all(ax.collections[0].cmap(0) == matplotlib.colors.to_rgba("blue") for ax in axes)
+        assert fig.axes[-1].get_xlabel() == "System"
+        assert list(fig.axes[-1].get_xticks()) == [0, 1]
+        assert plt.fignum_exists(fig.number)
+        assert not unused_output.exists()
+    finally:
+        plt.close(fig)

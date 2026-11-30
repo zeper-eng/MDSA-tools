@@ -26,11 +26,11 @@ import numpy as np, os, matplotlib.cm as cm
 ###
 ### Example datagen using PDBs
 ###
-system_one_top = "./PDBs/5JUP_N2_CGU_nowat.prmtop"
-system_one_traj = "./PDBs/CCU_CGU_10frames.mdcrd"
+system_one_top = "trajectories_and_topologies/5JUP_N2_CGU_nowat.prmtop"
+system_one_traj = "trajectories_and_topologies/CCU_CGU_10frames.mdcrd"
 
-system_two_top = "./PDBs/5JUP_N2_GCU_nowat.prmtop"
-system_two_traj = "./PDBs/CCU_GCU_10frames.mdcrd"
+system_two_top = "trajectories_and_topologies/5JUP_N2_GCU_nowat.prmtop"
+system_two_traj = "trajectories_and_topologies/CCU_GCU_10frames.mdcrd"
 
 traj_one = tp(trajectory_path=system_one_traj, topology_path=system_one_top)
 traj_two = tp(trajectory_path=system_two_traj, topology_path=system_two_top)
@@ -60,3 +60,4 @@ visualize_reduction(
     savepath="./PCA_",
     cmap=cm.plasma_r
 )
+```

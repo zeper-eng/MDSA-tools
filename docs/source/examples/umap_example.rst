@@ -117,6 +117,13 @@ Notes
   uses that cached matrix in preference to its ``feature_matrix`` argument.
 - **Reproducibility:** The current reduction wrapper does not expose ``random_state``;
   its UMAP layouts are stochastic. Exact thumbnail coordinates are not guaranteed.
+- **Subplots:** Pass ``ax`` to ``visualize_reduction`` to draw on existing axes.
+  The caller then saves and closes the parent figure; ``savepath`` is ignored.
+  Use ``show_colorbar=False`` to omit individual colorbars.
+- **Shared colorbar:** Create all subplot axes first, then pass ``global_colorbar=True``
+  with the same ``norm`` and colormap for each panel. This suppresses individual bars
+  and adds one horizontal bar per figure. ``global_colorbar_ticks`` and ``cbar_label``
+  are taken from the first call that creates the bar.
 
 Related analyses
 ~~~~~~~~~~~~~~~~

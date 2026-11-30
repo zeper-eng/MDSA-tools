@@ -1,7 +1,7 @@
 .. _cpptraj_hbond_import:
 
 Residue-pair H-bond features from cpptraj series
-==============================================
+================================================
 
 Use :class:`mdsa_tools.Cpptraj_import.cpptraj_hbond_import` to parse a cpptraj
 ``hbond ... series uuseries <file>`` table into residue-pair feature matrices

@@ -30,3 +30,9 @@ MDSA_tools.egg-info/
 
 # Manuscript analysis files - local only
 /manuscript_data_availability/
+/junk_drawer/
+
+# Local free-energy exploration figures
+/resources/CGU_free_energy.png
+/resources/Combined_free_energy.png
+/resources/GCU_free_energy.png

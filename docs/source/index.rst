@@ -37,7 +37,7 @@ MDSA-tools is a Python package for systems-level analysis of molecular-dynamics 
       **Link to the full python API**
       ^^^
       
-      .. image:: /resources/pipeline_11_2_2025.png
+      .. image:: ../../resources/pipeline_11_2_2025.png
          :alt: Workflow from residue-pair representations to clustering and visualization
          :width: 100%
          :align: center
@@ -63,7 +63,7 @@ suggesting long-range allosteric interactions across the neighborhood.
       **Link to the Systems Pre-print**
       ^^^
 
-      .. image:: /resources/paperfigure.png
+      .. image:: ../../resources/paperfigure.png
          :alt: Paper figure
          :width: 100%
          :align: center
@@ -81,7 +81,7 @@ Focused on leveraging unsupervised learning algorithm workflows our pipeline can
       **Examples**
       ^^^
 
-      .. image:: /resources/examplescover.png
+      .. image:: ../../resources/examplescover.png
          :alt: Example cover image
          :width: 100%
          :align: center

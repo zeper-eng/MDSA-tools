@@ -54,4 +54,5 @@ include-package-data = false
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["mdsa_tools", "mdsa_tools.*"]
 exclude = ["Tests*", "examples*", "luis_working*", "manuscript_explor*"]
