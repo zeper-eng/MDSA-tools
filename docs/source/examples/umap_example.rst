@@ -93,6 +93,29 @@ the precomputed-matrix initialization in :ref:`cpptraj_hbond_import`.
        cbar_label="Frame Number",
        gridvisible=True,
    )
+
+To display category names, keep the original IDs in ``color_mappings`` and pass
+``legend_labels`` with every category as a key. The legend replaces the individual
+colorbar and preserves category colors.
+
+.. code-block:: python
+
+   system_ids = np.concatenate([np.full(len(s), i) for i, s in enumerate(all_systems)])
+   system_names = {0: "System A", 1: "System B"}
+
+   visualize_reduction(
+       umap_xy, color_mappings=system_ids,
+       savepath=os.path.join(outdir, "umap_system_legend.png"),
+       legend_labels=system_names, legendtitle="System", legend_loc="upper right",
+       axis_one_label="UMAP 1", axis_two_label="UMAP 2",
+       figsize=(8, 6), marker_size=12, alpha=0.8, title_fontsize=16,
+   )
+
+For named colorbar ticks instead, omit the legend arguments and pass
+``cbar_ticklabels=system_names``. Tick labels require a visible individual discrete
+colorbar and accept either a complete mapping or one name per category in
+``numpy.unique`` sorted order; optional style arguments default to ``None``.
+
 Notes
 ~~~~~
 

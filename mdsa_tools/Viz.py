@@ -32,7 +32,8 @@ import pandas as pd
 
 # Miscellaneous tools
 def add_continuous_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None,
-                            extend="neither", format=None, dpi=600):
+                            extend="neither", format=None, dpi=600,
+                            cbar_fontsize=None, cbar_tick_fontsize=None, font_family=None):
     """
     Add a continuous colorbar to a scatter plot.
 
@@ -64,6 +65,15 @@ def add_continuous_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None
 
     dpi : int, default=600
         Unused in this helper (kept for API consistency with plotting functions).
+
+    cbar_fontsize : float or None, optional, default=None
+        Colorbar label size in points. None retains 10 points.
+
+    cbar_tick_fontsize : float or None, optional, default=None
+        Colorbar tick label size in points. None retains the Matplotlib default.
+
+    font_family : str or None, optional, default=None
+        Font family for colorbar labels and ticks. None retains the default.
 
     Returns
     -------
@@ -112,10 +122,16 @@ def add_continuous_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None
     mappable.set_array(vals)
     cbar = plt.colorbar(mappable, ax=ax, extend=extend, format=format)
     if cbar_label:
-        cbar.set_label(cbar_label, fontsize=10)
+        cbar.set_label(cbar_label, fontsize=10 if cbar_fontsize is None else cbar_fontsize)
+    if cbar_tick_fontsize is not None:
+        cbar.ax.tick_params(labelsize=cbar_tick_fontsize)
+    if font_family is not None:
+        for text in [cbar.ax.yaxis.label, *cbar.ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
     return cbar
 
-def add_discrete_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None, dpi=600):
+def add_discrete_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None, dpi=600,
+                          cbar_ticklabels=None, cbar_fontsize=None, cbar_tick_fontsize=None, font_family=None):
     """
     Add a discrete (categorical) colorbar to a scatter plot.
 
@@ -136,11 +152,24 @@ def add_discrete_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None, 
     ax : matplotlib.axes.Axes or None, default=None
         Target axes. Defaults to `plt.gca()`.
 
-    cmap : matplotlib.colors.Colormap or None, default=None
-        Colormap object. Defaults to `cm.plasma_r`.
+    cmap : str or matplotlib.colors.Colormap or None, default=None
+        Colormap name or object. Defaults to `cm.plasma_r`.
 
     dpi : int, default=600
         Unused in this helper (kept for API consistency with plotting functions).
+
+    cbar_ticklabels : dict, sequence of str or None, optional, default=None
+        Display names keyed by every original category, or in sorted unique
+        category order. None displays the original values. Does not change colors.
+
+    cbar_fontsize : float or None, optional, default=None
+        Colorbar label size in points. None retains 10 points.
+
+    cbar_tick_fontsize : float or None, optional, default=None
+        Colorbar tick label size in points. None retains the Matplotlib default.
+
+    font_family : str or None, optional, default=None
+        Font family for colorbar labels and ticks. None retains the default.
 
     Returns
     -------
@@ -152,13 +181,23 @@ def add_discrete_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None, 
     Sets the scatter's `norm` to a `BoundaryNorm` over integer bins matching
     the number of unique categories so colors align with discrete tick marks.
     """
-    cmap=cmap if cmap is not None else cm.plasma_r
+    cmap=plt.get_cmap(cmap if cmap is not None else cm.plasma_r)
     if ax is None:
         ax = plt.gca()
 
     labels = np.asarray(labels)
     uniques, label_ids = np.unique(labels, return_inverse=True)
     N = len(uniques)
+    tick_labels = [str(u) for u in uniques]
+    if cbar_ticklabels is not None:
+        if isinstance(cbar_ticklabels, dict):
+            if any(u not in cbar_ticklabels for u in uniques):
+                raise ValueError("cbar_ticklabels must include every category.")
+            tick_labels = [str(cbar_ticklabels[u]) for u in uniques]
+        else:
+            if isinstance(cbar_ticklabels, str) or len(cbar_ticklabels) != N:
+                raise ValueError("cbar_ticklabels must match the number of categories.")
+            tick_labels = list(cbar_ticklabels)
 
     bounds = np.arange(-0.5, N + 0.5, 1)
     norm = BoundaryNorm(bounds, cmap.N)
@@ -169,16 +208,19 @@ def add_discrete_colorbar(scatter, labels, cbar_label=None, ax=None, cmap=None, 
 
     cbar = plt.colorbar(scatter, ax=ax, boundaries=bounds,
                         ticks=np.arange(N), pad=0.02, shrink=0.8)
-    cbar.set_label(cbar_label or 'Value', fontsize=10)
+    cbar.set_label(cbar_label or 'Value', fontsize=10 if cbar_fontsize is None else cbar_fontsize)
 
     if N > 100:
         tick_positions = np.arange(N)[::10]
-        tick_labels = [str(u) for u in uniques][::10]
+        tick_labels = tick_labels[::10]
         cbar.set_ticks(tick_positions)
-        cbar.set_ticklabels(tick_labels)
-        return cbar
 
-    cbar.set_ticklabels([str(u) for u in uniques])
+    cbar.set_ticklabels(tick_labels)
+    if cbar_tick_fontsize is not None:
+        cbar.ax.tick_params(labelsize=cbar_tick_fontsize)
+    if font_family is not None:
+        for text in [cbar.ax.yaxis.label, *cbar.ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
     return cbar
 
 def set_ticks(ax=None, dpi=600):
@@ -229,14 +271,21 @@ def replicatemap_from_labels(labels, frame_list,
                              xlabel=None, ylabel=None,
                              cbar_label=None,
                              cmap=None,
-                             dpi=600) -> None:
+                             dpi=600, figsize=None, title_fontsize=None,
+                             label_fontsize=None, tick_fontsize=None, font_family=None,
+                             marker_size=None, marker=None, alpha=None, edgecolor=None,
+                             linewidth=None, legend_labels=None, legendtitle=None,
+                             legend_loc=None, legend_fontsize=None, show_legend=None,
+                             show_colorbar=None, cbar_ticklabels=None, cbar_fontsize=None,
+                             cbar_tick_fontsize=None, gridvisible=None, xlim=None,
+                             ylim=None, facecolor=None, file_format=None) -> None:
     """
     Plot a "replicate × frame" map of discrete labels and save to disk.
 
     Parameters
     ----------
     labels : array-like of shape (n_total_frames,)
-        Numeric label per frame (e.g., k-means cluster),
+        Numeric or string label per frame (e.g., k-means cluster),
         concatenated across replicates in the same order as `frame_list`.
 
     frame_list : array-like of shape (n_replicates,)
@@ -245,7 +294,7 @@ def replicatemap_from_labels(labels, frame_list,
 
     savepath : str or None, default=None
         Path *prefix* where the plot is saved. If None, uses
-        `os.getcwd()`. The file name appended is ``'_replicate_map.png'``
+        `os.getcwd()`. By default, the file name appended is ``'_replicate_map.png'``
         (i.e., saved at ``f"{savepath}_replicate_map.png"``).
 
     title : str or None, default=None
@@ -262,6 +311,73 @@ def replicatemap_from_labels(labels, frame_list,
 
     dpi : int, default=600
         Dots-per-inch used when saving the figure.
+
+    figsize : tuple of float or None, optional, default=None
+        Figure width and height in inches. None retains the current figure size.
+
+    title_fontsize, label_fontsize : float or None, optional, default=None
+        Title and axis label sizes in points. None retains existing sizes.
+
+    tick_fontsize : float or None, optional, default=None
+        Axis tick label size in points. None retains the Matplotlib default.
+
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, ticks, legend and colorbar.
+        None retains existing fonts.
+
+    marker_size : float or array-like or None, optional, default=None
+        Marker area in points squared. None retains 1.
+
+    marker : str or matplotlib.markers.MarkerStyle or None, optional, default=None
+        Scatter marker style. None retains square markers.
+
+    alpha : float or None, optional, default=None
+        Marker opacity from 0 to 1. None retains 1.
+
+    edgecolor : color or array-like or None, optional, default=None
+        Marker edge color. None retains the Matplotlib default.
+
+    linewidth : float or array-like or None, optional, default=None
+        Marker edge width in points. None retains the Matplotlib default.
+
+    legend_labels : dict or None, optional, default=None
+        Display names keyed by every original category. Enables the legend
+        unless show_legend is False, which is an invalid combination.
+
+    legendtitle : str or None, optional, default=None
+        Categorical legend title. None leaves it untitled.
+
+    legend_loc : str, int or tuple or None, optional, default=None
+        Matplotlib legend location. None uses 'best'.
+
+    legend_fontsize : float or None, optional, default=None
+        Legend text size in points. None retains the Matplotlib default.
+
+    show_legend : bool or None, optional, default=None
+        Show a categorical legend instead of the colorbar. None enables it
+        only when legend_labels is supplied. Uses the discrete color mapping.
+
+    show_colorbar : bool or None, optional, default=None
+        Show the colorbar when no legend is requested. None retains True.
+
+    cbar_ticklabels : dict, sequence of str or None, optional, default=None
+        Discrete colorbar names keyed by every category or in sorted unique
+        category order. Requires a visible discrete colorbar.
+
+    cbar_fontsize, cbar_tick_fontsize : float or None, optional, default=None
+        Colorbar label and tick sizes in points. None retains existing sizes.
+
+    gridvisible : bool or None, optional, default=None
+        Background grid visibility. None retains False.
+
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits. None retains automatic limits and the inverted y-axis.
+
+    facecolor : color or None, optional, default=None
+        Figure and axes background color. None retains existing colors.
+
+    file_format : str or None, optional, default=None
+        Output format and filename extension, e.g. 'svg'. None retains PNG.
 
     Returns
     -------
@@ -284,6 +400,20 @@ def replicatemap_from_labels(labels, frame_list,
     """
     cmap = cmap if cmap is not None else cm.magma_r
     savepath = savepath if savepath is not None else os.getcwd()
+    show_legend = legend_labels is not None if show_legend is None else show_legend
+    show_colorbar = True if show_colorbar is None else show_colorbar
+    if legend_labels is not None and (not isinstance(legend_labels, dict) or not show_legend):
+        raise ValueError("legend_labels requires a dictionary and a visible legend.")
+    if cbar_ticklabels is not None and (show_legend or not show_colorbar):
+        raise ValueError("cbar_ticklabels requires a visible discrete colorbar.")
+    categories, category_ids = np.unique(labels, return_inverse=True)
+    if legend_labels is not None and any(u not in legend_labels for u in categories):
+        raise ValueError("legend_labels must include every category.")
+    original_labels = labels
+    if any(isinstance(u, (str, bytes)) for u in categories):
+        labels = category_ids
+    if figsize is not None:
+        plt.gcf().set_size_inches(figsize)
 
     iterator = 0
     final_coordinates = []
@@ -306,19 +436,36 @@ def replicatemap_from_labels(labels, frame_list,
         x=final_coordinates[:, 1] * x_spacing_factor,
         y=final_coordinates[:, 0] * y_spacing_factor,
         c=final_coordinates[:, 2],
-        s=1,
-        marker='s',
+        s=1 if marker_size is None else marker_size,
+        marker='s' if marker is None else marker,
         cmap=cmap,
-        alpha=1)
+        alpha=1 if alpha is None else alpha,
+        edgecolors=edgecolor, linewidths=linewidth)
 
     # Choose colorbar style
-    if np.unique(final_coordinates).shape[0] >= 1000:
-        add_continuous_colorbar(scatter, final_coordinates[:, 2], cbar_label, plt.gca(), cmap=cmap, dpi=dpi)
-    else:
-        add_discrete_colorbar(scatter, final_coordinates[:, 2], cbar_label, plt.gca(), cmap=cmap, dpi=dpi)
+    if show_legend:
+        scatter.set_array(category_ids)
+        scatter.set_cmap(plt.get_cmap(cmap))
+        scatter.set_norm(BoundaryNorm(np.arange(-0.5, len(categories) + 0.5), scatter.cmap.N))
+        handles = [plt.Line2D([], [], linestyle='', marker='s' if marker is None else marker,
+                   color=scatter.cmap(scatter.norm(i)), alpha=scatter.get_alpha(),
+                   label=str(u if legend_labels is None else legend_labels[u]))
+                   for i, u in enumerate(categories)]
+        plt.legend(handles=handles, title=legendtitle,
+                   loc='best' if legend_loc is None else legend_loc, fontsize=legend_fontsize)
+    elif np.unique(final_coordinates).shape[0] >= 1000:
+        if cbar_ticklabels is not None:
+            raise ValueError("cbar_ticklabels requires a discrete colorbar.")
+        if show_colorbar:
+            add_continuous_colorbar(scatter, final_coordinates[:, 2], cbar_label, plt.gca(), cmap=cmap, dpi=dpi,
+                                    cbar_fontsize=cbar_fontsize, cbar_tick_fontsize=cbar_tick_fontsize, font_family=font_family)
+    elif show_colorbar:
+        add_discrete_colorbar(scatter, original_labels, cbar_label, plt.gca(), cmap=cmap, dpi=dpi,
+                              cbar_ticklabels=cbar_ticklabels, cbar_fontsize=cbar_fontsize,
+                              cbar_tick_fontsize=cbar_tick_fontsize, font_family=font_family)
 
     # Style
-    plt.grid(visible=False)
+    plt.grid(visible=False if gridvisible is None else gridvisible)
     currentaax = plt.gca()
     for spine in currentaax.spines.values():
         spine.set_visible(False)
@@ -333,15 +480,41 @@ def replicatemap_from_labels(labels, frame_list,
         plt.xlabel(xlabel)
     if ylabel:
         plt.ylabel(ylabel)
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        texts = [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]
+        if ax.get_legend() is not None:
+            texts += [ax.get_legend().get_title(), *ax.get_legend().get_texts()]
+        for text in texts:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.set_facecolor(facecolor)
+        ax.figure.set_facecolor(facecolor)
 
     plt.tight_layout()
-    plt.savefig(f'{savepath}_replicate_map.png', dpi=dpi)
+    plt.savefig(f'{savepath}_replicate_map.' + ('png' if file_format is None else file_format), dpi=dpi, format=file_format)
     plt.close()
     return
 
 # K-means Cross-validation metrics
 def plot_sillohette_scores(cluster_range, silhouette_scores, outfile_path=None,
-                           title=None, xlabel=None, ylabel=None, dpi=600):
+                           title=None, xlabel=None, ylabel=None, dpi=600,
+                           figsize=None, title_fontsize=None, label_fontsize=None,
+                           tick_fontsize=None, font_family=None, marker_size=None,
+                           marker=None, alpha=None, linewidth=None, linestyle=None,
+                           show_legend=None, legend_loc=None, legend_fontsize=None,
+                           xlim=None, ylim=None, facecolor=None, gridvisible=None,
+                           file_format=None):
     """
     Plot silhouette scores over k, mark the maximum, and save.
 
@@ -363,6 +536,37 @@ def plot_sillohette_scores(cluster_range, silhouette_scores, outfile_path=None,
     dpi : int, default=600
         Dots-per-inch used when saving the figure.
 
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps (8, 5).
+    title_fontsize, label_fontsize, tick_fontsize : float or None, optional, default=None
+        Title, axis-label, and tick sizes; None keeps the existing sizes.
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, ticks, and legend.
+    marker_size : float or None, optional, default=None
+        Score marker size in points; None uses the Matplotlib default.
+    marker : str or None, optional, default=None
+        Score marker style; None keeps 'o'.
+    alpha : float or None, optional, default=None
+        Score line opacity; None uses the Matplotlib default.
+    linewidth : float or None, optional, default=None
+        Score line width in points; None uses the Matplotlib default.
+    linestyle : str or None, optional, default=None
+        Score line style; None keeps '-'.
+    show_legend : bool or None, optional, default=None
+        Whether to show the optimal-k legend; None keeps it visible.
+    legend_loc : str or int or None, optional, default=None
+        Legend location; None uses the Matplotlib default.
+    legend_fontsize : float or None, optional, default=None
+        Legend text size; None uses the Matplotlib default.
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits; None keeps automatic limits.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    gridvisible : bool or None, optional, default=None
+        Whether to show the grid; None keeps it visible.
+    file_format : str or None, optional, default=None
+        Output format and extension, e.g. 'svg'; None keeps default saving.
+
     Returns
     -------
     int
@@ -375,21 +579,53 @@ def plot_sillohette_scores(cluster_range, silhouette_scores, outfile_path=None,
     outfile_path = outfile_path if outfile_path is not None else os.getcwd()
 
     optimal_k_sil = cluster_range[np.argmax(silhouette_scores)]
-    plt.figure(figsize=(8, 5))
-    plt.plot(cluster_range, silhouette_scores, marker='o', linestyle='-')
+    plt.figure(figsize=figsize if figsize is not None else (8, 5))
+    plt.plot(cluster_range, silhouette_scores,
+             marker=marker if marker is not None else 'o', markersize=marker_size,
+             linestyle=linestyle if linestyle is not None else '-',
+             linewidth=linewidth, alpha=alpha)
     plt.axvline(optimal_k_sil, color='red', linestyle='--', linewidth=2, label=f'Optimal k = {optimal_k_sil}')
 
     plt.xlabel(xlabel if xlabel is not None else 'Number of Clusters (k)')
     plt.ylabel(ylabel if ylabel is not None else 'Silhouette Score')
     plt.title(title if title is not None else 'Silhouette Score for optimal K')
-    plt.legend()
-    plt.grid(True)
-    plt.savefig(outfile_path + 'sillohuette_plot', dpi=dpi)
+    ax = plt.gca()
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if show_legend is not False:
+        legend = plt.legend(loc=legend_loc, fontsize=legend_fontsize)
+        if font_family is not None:
+            for text in legend.get_texts():
+                text.set_fontfamily(font_family)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.figure.set_facecolor(facecolor)
+        ax.set_facecolor(facecolor)
+    plt.grid(True if gridvisible is None else gridvisible)
+    plt.savefig(outfile_path + 'sillohuette_plot' + ('.' + file_format if file_format is not None else ''),
+                dpi=dpi, format=file_format)
     plt.close()
     return optimal_k_sil
 
 def plot_elbow_scores(cluster_range, inertia_scores, outfile_path=None,
-                      title=None, xlabel=None, ylabel=None, dpi=600):
+                      title=None, xlabel=None, ylabel=None, dpi=600,
+                      figsize=None, title_fontsize=None, label_fontsize=None,
+                      tick_fontsize=None, font_family=None, marker_size=None,
+                      marker=None, alpha=None, linewidth=None, linestyle=None,
+                      show_legend=None, legend_loc=None, legend_fontsize=None,
+                      xlim=None, ylim=None, facecolor=None, gridvisible=None,
+                      file_format=None):
     """
     Plot inertia over k, estimate the elbow via the second derivative, and save.
 
@@ -411,6 +647,37 @@ def plot_elbow_scores(cluster_range, inertia_scores, outfile_path=None,
     dpi : int, default=600
         Dots-per-inch used when saving the figure.
 
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps (8, 5).
+    title_fontsize, label_fontsize, tick_fontsize : float or None, optional, default=None
+        Title, axis-label, and tick sizes; None keeps the existing sizes.
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, ticks, and legend.
+    marker_size : float or None, optional, default=None
+        Score marker size in points; None uses the Matplotlib default.
+    marker : str or None, optional, default=None
+        Score marker style; None keeps 'o'.
+    alpha : float or None, optional, default=None
+        Score line opacity; None uses the Matplotlib default.
+    linewidth : float or None, optional, default=None
+        Score line width in points; None uses the Matplotlib default.
+    linestyle : str or None, optional, default=None
+        Score line style; None keeps '-'.
+    show_legend : bool or None, optional, default=None
+        Whether to show the optimal-k legend; None keeps it visible.
+    legend_loc : str or int or None, optional, default=None
+        Legend location; None uses the Matplotlib default.
+    legend_fontsize : float or None, optional, default=None
+        Legend text size; None uses the Matplotlib default.
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits; None keeps automatic limits.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    gridvisible : bool or None, optional, default=None
+        Whether to show the grid; None keeps it visible.
+    file_format : str or None, optional, default=None
+        Output format and extension, e.g. 'svg'; None keeps default saving.
+
     Returns
     -------
     int
@@ -421,16 +688,42 @@ def plot_elbow_scores(cluster_range, inertia_scores, outfile_path=None,
     diff2 = np.diff(diff)
     optimal_k = cluster_range[np.argmin(diff2) + 1]
 
-    plt.figure(figsize=(8, 5))
-    plt.plot(cluster_range, inertia_scores, marker='o', linestyle='-')
+    plt.figure(figsize=figsize if figsize is not None else (8, 5))
+    plt.plot(cluster_range, inertia_scores,
+             marker=marker if marker is not None else 'o', markersize=marker_size,
+             linestyle=linestyle if linestyle is not None else '-',
+             linewidth=linewidth, alpha=alpha)
     plt.axvline(optimal_k, color='red', linestyle='--', linewidth=2, label=f'Optimal k = {optimal_k}')
 
     plt.xlabel(xlabel if xlabel is not None else 'Number of Clusters (k)')
     plt.ylabel(ylabel if ylabel is not None else 'Inertia (Sum of Squared Distances)')
     plt.title(title if title is not None else 'Elbow Method for Optimal k')
-    plt.legend()
-    plt.grid(True)
-    plt.savefig(outfile_path + 'elbow_plot', dpi=dpi)
+    ax = plt.gca()
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if show_legend is not False:
+        legend = plt.legend(loc=legend_loc, fontsize=legend_fontsize)
+        if font_family is not None:
+            for text in legend.get_texts():
+                text.set_fontfamily(font_family)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.figure.set_facecolor(facecolor)
+        ax.set_facecolor(facecolor)
+    plt.grid(True if gridvisible is None else gridvisible)
+    plt.savefig(outfile_path + 'elbow_plot' + ('.' + file_format if file_format is not None else ''),
+                dpi=dpi, format=file_format)
     plt.close()
 
     return optimal_k
@@ -440,7 +733,12 @@ def plot_elbow_scores(cluster_range, inertia_scores, outfile_path=None,
 def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
                                  xlabel=None, ylabel=None, title=None,
                                  cbar_label=None, cmap=None, color_palette=None,
-                                 savepath=None, dpi=600):
+                                 savepath=None, dpi=600,
+                                 figsize=None, title_fontsize=None, label_fontsize=None,
+                                 tick_fontsize=None, font_family=None, marker_size=None,
+                                 marker=None, alpha=None, linewidth=None,
+                                 show_colorbar=None, xlim=None, ylim=None,
+                                 facecolor=None, file_format=None):
     """
     Scatter "bubble grid" for a UMAP hyperparameter sweep.
 
@@ -468,6 +766,30 @@ def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
     dpi : int
         Dots-per-inch for saving (default 600).
 
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps the current figure size.
+    title_fontsize, label_fontsize, tick_fontsize : float or None, optional, default=None
+        Title, axis-label, and tick sizes; None keeps the existing sizes.
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, and ticks.
+    marker_size : float or array-like or None, optional, default=None
+        Marker areas in points squared; None uses the 'bubble_size' column.
+    marker : str or None, optional, default=None
+        Scatter marker style; None uses the Matplotlib default.
+    alpha : float or None, optional, default=None
+        Marker opacity; None uses the Matplotlib default.
+    linewidth : float or None, optional, default=None
+        Marker edge width in points; None uses the Matplotlib default.
+    show_colorbar : bool or None, optional, default=None
+        Whether to show the score colorbar; None keeps it visible.
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits; None keeps automatic limits.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    file_format : str or None, optional, default=None
+        Output format, e.g. 'svg'; the supplied full path is unchanged.
+        The fallback appends the format extension; None keeps default saving.
+
     Returns
     -------
     None
@@ -484,16 +806,19 @@ def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
     xlabel = xlabel if xlabel is not None else 'N. Neighbors'
     ylabel = ylabel if ylabel is not None else 'Min Dist'
     title  = title  if title  is not None else 'UMAP Hyperparameter Sweep'
+    fallback_cbar_label = cbar_label if cbar_label is not None else 'trustworthiness score'
     cbar_label = cbar_label if cbar_label is not None else 'Pearson r'
     savepath = savepath if savepath is not None else os.getcwd()
+    if figsize is not None:
+        plt.gcf().set_size_inches(figsize)
     
     try:
         scatter = plt.scatter(
             x=UMAP_opt_dataframe['n_neighbors'],
             y=UMAP_opt_dataframe['min_dist'],
-            s=UMAP_opt_dataframe['bubble_size'],
+            s=UMAP_opt_dataframe['bubble_size'] if marker_size is None else marker_size,
             c=UMAP_opt_dataframe['pearson_r'],
-            cmap=cmap
+            cmap=cmap, marker=marker, alpha=alpha, linewidths=linewidth
         )
 
         # exact ticks from the data
@@ -505,15 +830,34 @@ def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
         ax.tick_params(axis='x', labelrotation=90)
 
         # your existing discrete colorbar helper
-        add_discrete_colorbar(scatter,
-                            labels=UMAP_opt_dataframe['pearson_r'],
-                            ax=ax, cmap=cmap, cbar_label=cbar_label)
+        cbar = add_discrete_colorbar(scatter,
+                                    labels=UMAP_opt_dataframe['pearson_r'],
+                                    ax=ax, cmap=cmap, cbar_label=cbar_label)
+        if show_colorbar is False:
+            cbar.remove()
 
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.set_title(title)
+        if title_fontsize is not None:
+            ax.title.set_fontsize(title_fontsize)
+        if label_fontsize is not None:
+            ax.xaxis.label.set_fontsize(label_fontsize)
+            ax.yaxis.label.set_fontsize(label_fontsize)
+        if tick_fontsize is not None:
+            ax.tick_params(labelsize=tick_fontsize)
+        if font_family is not None:
+            for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+                text.set_fontfamily(font_family)
+        if xlim is not None:
+            ax.set_xlim(xlim)
+        if ylim is not None:
+            ax.set_ylim(ylim)
+        if facecolor is not None:
+            ax.figure.set_facecolor(facecolor)
+            ax.set_facecolor(facecolor)
 
-        plt.savefig(savepath, dpi=dpi, bbox_inches='tight')
+        plt.savefig(savepath, dpi=dpi, bbox_inches='tight', format=file_format)
         plt.close()
         return
 
@@ -521,11 +865,11 @@ def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
         scatter = plt.scatter(
             x=UMAP_opt_dataframe['n_neighbors'],
             y=UMAP_opt_dataframe['min_dist'],
-            s=UMAP_opt_dataframe['bubble_size'],
+            s=UMAP_opt_dataframe['bubble_size'] if marker_size is None else marker_size,
             c=UMAP_opt_dataframe['trustworthiness score'],
-            cmap=cmap
+            cmap=cmap, marker=marker, alpha=alpha, linewidths=linewidth
         )
-        cbar_label='trustworthiness score'
+        cbar_label=fallback_cbar_label
 
         xlvls = np.sort(UMAP_opt_dataframe['n_neighbors'].unique())
         ylvls = np.sort(UMAP_opt_dataframe['min_dist'].unique())
@@ -535,15 +879,35 @@ def bubble_grid_manifoldlearning(UMAP_opt_dataframe,
         ax.tick_params(axis='x', labelrotation=90)
 
         # your existing discrete colorbar helper
-        add_discrete_colorbar(scatter,
-                            labels=UMAP_opt_dataframe['trustworthiness score'],
-                            ax=ax, cmap=cmap, cbar_label=cbar_label)
+        cbar = add_discrete_colorbar(scatter,
+                                    labels=UMAP_opt_dataframe['trustworthiness score'],
+                                    ax=ax, cmap=cmap, cbar_label=cbar_label)
+        if show_colorbar is False:
+            cbar.remove()
 
         ax.set_xlabel(xlabel)
         ax.set_ylabel(ylabel)
         ax.set_title(title)
+        if title_fontsize is not None:
+            ax.title.set_fontsize(title_fontsize)
+        if label_fontsize is not None:
+            ax.xaxis.label.set_fontsize(label_fontsize)
+            ax.yaxis.label.set_fontsize(label_fontsize)
+        if tick_fontsize is not None:
+            ax.tick_params(labelsize=tick_fontsize)
+        if font_family is not None:
+            for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+                text.set_fontfamily(font_family)
+        if xlim is not None:
+            ax.set_xlim(xlim)
+        if ylim is not None:
+            ax.set_ylim(ylim)
+        if facecolor is not None:
+            ax.figure.set_facecolor(facecolor)
+            ax.set_facecolor(facecolor)
 
-        plt.savefig(savepath+'_umap_sweep', dpi=dpi, bbox_inches='tight')
+        plt.savefig(savepath+'_umap_sweep' + ('.' + file_format if file_format is not None else ''),
+                    dpi=dpi, bbox_inches='tight', format=file_format)
         plt.close()
         return
 
@@ -582,7 +946,8 @@ def get_Circos_coordinates(residue, gcircle):
     raxis_position = 550
     return (residue, mid_position, mid_position, raxis_position)
 
-def make_MDCircos_object(residue_indexes):
+def make_MDCircos_object(residue_indexes, figsize=None, label_fontsize=None,
+                         linewidth=None, facecolor=None):
     """
     Build a PyCircos `Gcircle` with arcs for the provided residues.
 
@@ -593,6 +958,15 @@ def make_MDCircos_object(residue_indexes):
     ----------
     residue_indexes : list of (str or int)
         Residue identifiers to add as arcs. Stored as strings internally.
+
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps the size chosen by residue count.
+    label_fontsize : float or None, optional, default=None
+        Residue-label size; None keeps the size chosen by residue count.
+    linewidth : float or None, optional, default=None
+        Arc edge width in points; None keeps 0.1.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
 
     Returns
     -------
@@ -605,7 +979,7 @@ def make_MDCircos_object(residue_indexes):
     sets a 10×10 figure with narrower labels and bigger arc sizes is used.
     """
     if len(residue_indexes) <= 50:
-        circle = py.Gcircle(figsize=(6, 6))
+        circle = py.Gcircle(figsize=figsize if figsize is not None else (6, 6))
         plt.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.99)
 
         for index in residue_indexes:
@@ -617,16 +991,16 @@ def make_MDCircos_object(residue_indexes):
                     label=str(index),
                     label_visible=True,
                     labelposition=40,
-                    labelsize=6,
+                    labelsize=6 if label_fontsize is None else label_fontsize,
                     size=10,
                     interspace=0,
-                    linewidth=.1
+                    linewidth=.1 if linewidth is None else linewidth
                 )
             )
         circle.set_garcs()
 
     if len(residue_indexes) > 50:
-        circle = py.Gcircle(figsize=(10, 10))
+        circle = py.Gcircle(figsize=figsize if figsize is not None else (10, 10))
         plt.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.99)
 
         for index in residue_indexes:
@@ -638,24 +1012,30 @@ def make_MDCircos_object(residue_indexes):
                     label=str(index),
                     label_visible=True,
                     labelposition=30,
-                    labelsize=2,
+                    labelsize=2 if label_fontsize is None else label_fontsize,
                     size=100,
                     interspace=4,
-                    linewidth=.1
+                    linewidth=.1 if linewidth is None else linewidth
                 )
             )
 
     circle.set_garcs()
+    if facecolor is not None:
+        circle.figure.set_facecolor(facecolor)
+        circle.ax.set_facecolor(facecolor)
     return circle
 
 def mdcircos_graph(empty_circle, residue_dict, savepath=os.getcwd()+'mdcircos_graph',
-                   scale_factor=5, colormap=cm.magma_r, dpi=600):
+                   scale_factor=5, colormap=cm.magma_r, dpi=600,
+                   title=None, title_fontsize=None, show_colorbar=None,
+                   cbar_label=None, cbar_fontsize=None, cbar_tick_fontsize=None,
+                   facecolor=None, file_format=None):
     """
     Draw chords on a PyCircos circle from pairwise weights and save images.
 
     Creates a chord diagram on `empty_circle` using `residue_dict` where keys
     are residue pair strings ``'i-j'`` and values are magnitudes (signed allowed).
-    Saves the main diagram as ``savepath + '.png'`` and a separate colorbar image
+    By default, saves the diagram as ``savepath + '.png'`` and a separate colorbar image
     as ``savepath + '_colorbar.png'``.
 
     Parameters
@@ -681,6 +1061,21 @@ def mdcircos_graph(empty_circle, residue_dict, savepath=os.getcwd()+'mdcircos_gr
 
     dpi : int, default=600
         Dots-per-inch used when saving the figures.
+
+    title : str or None, optional, default=None
+        Diagram title; None keeps the existing title.
+    title_fontsize : float or None, optional, default=None
+        Diagram title size; None uses the Matplotlib default.
+    show_colorbar : bool or None, optional, default=None
+        Whether to save a separate colorbar; None keeps it enabled.
+    cbar_label : str or None, optional, default=None
+        Colorbar label; None keeps 'Directional Difference'.
+    cbar_fontsize, cbar_tick_fontsize : float or None, optional, default=None
+        Colorbar label and tick sizes; None keeps the existing sizes.
+    facecolor : color or None, optional, default=None
+        Diagram and colorbar figure backgrounds; None keeps existing colors.
+    file_format : str or None, optional, default=None
+        Output format and extension, e.g. 'svg'; None keeps '.png'.
 
     Returns
     -------
@@ -729,8 +1124,18 @@ def mdcircos_graph(empty_circle, residue_dict, savepath=os.getcwd()+'mdcircos_gr
         lw = width_norm[key] * scale_factor
         empty_circle.chord_plot(arc1, arc2, linewidth=lw, facecolor=color, edgecolor=color)
 
-    empty_circle.figure.savefig(savepath + ".png", dpi=dpi, bbox_inches="tight")
+    if title is not None:
+        empty_circle.ax.set_title(title)
+    if title_fontsize is not None:
+        empty_circle.ax.title.set_fontsize(title_fontsize)
+    if facecolor is not None:
+        empty_circle.figure.set_facecolor(facecolor)
+        empty_circle.ax.set_facecolor(facecolor)
+    extension = '.png' if file_format is None else '.' + file_format
+    empty_circle.figure.savefig(savepath + extension, dpi=dpi, bbox_inches="tight", format=file_format)
     plt.close(empty_circle.figure)
+    if show_colorbar is False:
+        return
     
     # Separate colorbar
     fig_cb, ax_cb = plt.subplots(figsize=(1.5, 4))
@@ -740,8 +1145,15 @@ def mdcircos_graph(empty_circle, residue_dict, savepath=os.getcwd()+'mdcircos_gr
     ticks = np.linspace(vmin, vmax, num=6)
     cbar.set_ticks(ticks)
     cbar.set_ticklabels([f"{t:.2f}" for t in ticks])
-    cbar.set_label("Directional Difference")
-    fig_cb.savefig(savepath + "_colorbar.png", dpi=dpi, bbox_inches="tight")
+    cbar.set_label("Directional Difference" if cbar_label is None else cbar_label)
+    if cbar_fontsize is not None:
+        cbar.ax.yaxis.label.set_fontsize(cbar_fontsize)
+    if cbar_tick_fontsize is not None:
+        cbar.ax.tick_params(labelsize=cbar_tick_fontsize)
+    if facecolor is not None:
+        fig_cb.set_facecolor(facecolor)
+        ax_cb.set_facecolor(facecolor)
+    fig_cb.savefig(savepath + "_colorbar" + extension, dpi=dpi, bbox_inches="tight", format=file_format)
     plt.close(fig_cb)
 
 def extract_properties_from_weightsdf(pca_table):
@@ -779,7 +1191,10 @@ def extract_properties_from_weightsdf(pca_table):
     PC2_weight_dict = pca_table.set_index('Comparisons')['PC2_magnitude'].to_dict()
     return residues, PC1_weight_dict, PC2_weight_dict
 
-def create_MDcircos_from_weightsdf(PCA_ranked_weights, outfilepath=None, dpi=600):
+def create_MDcircos_from_weightsdf(PCA_ranked_weights, outfilepath=None, dpi=600,
+                                   figsize=None, label_fontsize=None, colormap=None,
+                                   scale_factor=None, show_colorbar=None, cbar_label=None,
+                                   facecolor=None, file_format=None):
     """
     Create and save MD-circos diagrams for PC1 and PC2 magnitudes from a weights table.
 
@@ -798,6 +1213,23 @@ def create_MDcircos_from_weightsdf(PCA_ranked_weights, outfilepath=None, dpi=600
     dpi : int, default=600
         Dots-per-inch used when saving the generated figures.
 
+    figsize : tuple of float or None, optional, default=None
+        Diagram size in inches; None keeps the size chosen by residue count.
+    label_fontsize : float or None, optional, default=None
+        Residue-label size; None keeps the size chosen by residue count.
+    colormap : matplotlib.colors.Colormap or None, optional, default=None
+        Chord and colorbar colormap; None keeps cm.magma_r.
+    scale_factor : float or None, optional, default=None
+        Normalized chord-width multiplier; None keeps 5.
+    show_colorbar : bool or None, optional, default=None
+        Whether to save separate colorbars; None keeps them enabled.
+    cbar_label : str or None, optional, default=None
+        Colorbar label; None keeps 'Directional Difference'.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    file_format : str or None, optional, default=None
+        Output format and extension, e.g. 'svg'; None keeps '.png'.
+
     Returns
     -------
     None
@@ -811,10 +1243,20 @@ def create_MDcircos_from_weightsdf(PCA_ranked_weights, outfilepath=None, dpi=600
     outfilepath = outfilepath if outfilepath is not None else os.getcwd()
     
     res_indexes, PC1_magnitude_dict, PC2_magnitude_dict = extract_properties_from_weightsdf(PCA_ranked_weights)
-    pc1_circos_object = make_MDCircos_object(res_indexes)
-    pc2_circos_object = make_MDCircos_object(res_indexes)
-    mdcircos_graph(pc1_circos_object, PC1_magnitude_dict, outfilepath + 'PC1_magnitudeviz', dpi=dpi)
-    mdcircos_graph(pc2_circos_object, PC2_magnitude_dict, outfilepath + 'PC2_magnitudeviz', dpi=dpi)
+    pc1_circos_object = make_MDCircos_object(res_indexes, figsize=figsize,
+                                           label_fontsize=label_fontsize, facecolor=facecolor)
+    pc2_circos_object = make_MDCircos_object(res_indexes, figsize=figsize,
+                                           label_fontsize=label_fontsize, facecolor=facecolor)
+    mdcircos_graph(pc1_circos_object, PC1_magnitude_dict, outfilepath + 'PC1_magnitudeviz', dpi=dpi,
+                   colormap=cm.magma_r if colormap is None else colormap,
+                   scale_factor=5 if scale_factor is None else scale_factor,
+                   show_colorbar=show_colorbar, cbar_label=cbar_label,
+                   facecolor=facecolor, file_format=file_format)
+    mdcircos_graph(pc2_circos_object, PC2_magnitude_dict, outfilepath + 'PC2_magnitudeviz', dpi=dpi,
+                   colormap=cm.magma_r if colormap is None else colormap,
+                   scale_factor=5 if scale_factor is None else scale_factor,
+                   show_colorbar=show_colorbar, cbar_label=cbar_label,
+                   facecolor=facecolor, file_format=file_format)
     return
 
 # Embedding-space visualizations
@@ -873,7 +1315,14 @@ def visualize_reduction(embedding_coordinates,
                         show_colorbar=True,
                         norm=None,
                         global_colorbar=False,
-                        global_colorbar_ticks=None):
+                        global_colorbar_ticks=None,
+                        figsize=None, title_fontsize=None, label_fontsize=None,
+                        tick_fontsize=None, font_family=None, marker_size=None,
+                        marker=None, alpha=None, edgecolor=None, linewidth=None,
+                        legend_labels=None, legendtitle=None, legend_loc=None,
+                        legend_fontsize=None, show_legend=None, cbar_ticklabels=None,
+                        cbar_fontsize=None, cbar_tick_fontsize=None, xlim=None,
+                        ylim=None, facecolor=None, file_format=None):
     """
     Plot a 2-D embedding (e.g., PCA/UMAP) as a scatter with optional
     coloring, colorbars, and support for multi-panel figures.
@@ -888,7 +1337,7 @@ def visualize_reduction(embedding_coordinates,
         The continuous option currently uses the spelling 'continous'.
 
     color_mappings : array-like of shape (n_samples,) or None, default=None
-        Numeric values used to color points.
+        Numeric values or categorical strings used to color points.
         - With 'discrete' and < 250 unique values, discrete coloring
           is applied.
         - With 'continous' and > 250 unique values, continuous coloring
@@ -938,7 +1387,7 @@ def visualize_reduction(embedding_coordinates,
 
     show_colorbar : bool, default=True
         Whether to display an individual colorbar.
-        Ignored when global_colorbar is True.
+        Ignored when global_colorbar or show_legend is True.
 
     norm : matplotlib.colors.Normalize or None, default=None
         Normalization used to map color values to the colormap.
@@ -957,6 +1406,71 @@ def visualize_reduction(embedding_coordinates,
         determines the tick locations automatically.
         Only used when global_colorbar is True.
 
+    figsize : tuple of float or None, optional, default=None
+        Figure width and height in inches. None retains 16 x 12 for standalone
+        figures or the current size for supplied axes.
+
+    title_fontsize, label_fontsize : float or None, optional, default=None
+        Title and axis label sizes in points. None retains 20 points.
+
+    tick_fontsize : float or None, optional, default=None
+        Axis tick label size in points. None retains the Matplotlib default.
+
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, ticks, legend and colorbar.
+        None retains existing fonts.
+
+    marker_size : float or array-like or None, optional, default=None
+        Marker area in points squared. None retains the Matplotlib default.
+
+    marker : str or matplotlib.markers.MarkerStyle or None, optional, default=None
+        Scatter marker style. None retains the Matplotlib default.
+
+    alpha : float or None, optional, default=None
+        Marker opacity from 0 to 1. None retains 0.6.
+
+    edgecolor : color or array-like or None, optional, default=None
+        Marker edge color. None retains the Matplotlib default.
+
+    linewidth : float or array-like or None, optional, default=None
+        Marker edge width in points. None retains the Matplotlib default.
+
+    legend_labels : dict or None, optional, default=None
+        Display names keyed by every original category. Enables the legend
+        unless show_legend is False, which is an invalid combination.
+
+    legendtitle : str or None, optional, default=None
+        Categorical legend title. None leaves it untitled.
+
+    legend_loc : str, int or tuple or None, optional, default=None
+        Matplotlib legend location. None uses 'best'.
+
+    legend_fontsize : float or None, optional, default=None
+        Legend text size in points. None retains the Matplotlib default.
+
+    show_legend : bool or None, optional, default=None
+        Show a categorical legend instead of an individual colorbar, using
+        the discrete color mapping unless norm is supplied. None enables it
+        only when legend_labels is supplied. Requires discrete color_mappings
+        and no global colorbar.
+
+    cbar_ticklabels : dict, sequence of str or None, optional, default=None
+        Discrete colorbar names keyed by every category or in sorted unique
+        category order. Requires a visible individual discrete colorbar.
+
+    cbar_fontsize, cbar_tick_fontsize : float or None, optional, default=None
+        Colorbar label and tick sizes in points. None retains existing sizes.
+
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits. None retains automatic limits.
+
+    facecolor : color or None, optional, default=None
+        Figure and axes background color. None retains existing colors.
+
+    file_format : str or None, optional, default=None
+        Standalone output format, e.g. 'svg'. None infers it from savepath.
+        An explicit format leaves the supplied filename unchanged.
+
     Returns
     -------
     None
@@ -965,7 +1479,7 @@ def visualize_reduction(embedding_coordinates,
 
     Notes
     -----
-    - Standalone figures are created with a size of 16 x 12 inches.
+    - Standalone figures default to a size of 16 x 12 inches.
     - Axes spines are hidden; tick density is coarsened via set_ticks.
     - All subplot axes should be created before using global_colorbar.
     - The global colorbar uses the colormap, normalization, ticks,
@@ -976,7 +1490,25 @@ def visualize_reduction(embedding_coordinates,
     """
 
     is_categorical = color_mappings is not None and len(color_mappings) > 0
+    plot_values = color_mappings
     cbar_type = cbar_type if cbar_type is not None else 'discrete'
+    show_legend = legend_labels is not None if show_legend is None else show_legend
+    if show_legend and (not is_categorical or cbar_type != 'discrete' or global_colorbar):
+        raise ValueError("Categorical legends require discrete color_mappings and no global colorbar.")
+    if legend_labels is not None and (not isinstance(legend_labels, dict) or not show_legend):
+        raise ValueError("legend_labels requires a dictionary and a visible legend.")
+    if cbar_ticklabels is not None and (not is_categorical or cbar_type != 'discrete'
+                                       or show_legend or not show_colorbar or global_colorbar):
+        raise ValueError("cbar_ticklabels requires a visible individual discrete colorbar.")
+    if is_categorical:
+        categories, category_ids = np.unique(color_mappings, return_inverse=True)
+        if legend_labels is not None and any(u not in legend_labels for u in categories):
+            raise ValueError("legend_labels must include every category.")
+        if len(categories) >= 250 and (show_legend or cbar_ticklabels is not None):
+            raise ValueError("Discrete display labels require fewer than 250 categories.")
+        string_labels = any(isinstance(u, (str, bytes)) for u in categories)
+        if string_labels:
+            plot_values = category_ids
 
     # If user supplies a dedicated palette, it overrides cmap
     if color_palette is not None:
@@ -987,6 +1519,7 @@ def visualize_reduction(embedding_coordinates,
     # No colormap?
     elif cmap is None:
         cmap = cm.magma_r
+    cmap = plt.get_cmap(cmap)
 
     labels_font_dict = {
         'family': 'monospace',
@@ -1002,7 +1535,9 @@ def visualize_reduction(embedding_coordinates,
     standalone = ax is None
 
     if standalone:
-        fig, ax = plt.subplots(figsize=(16, 12), dpi=dpi)
+        fig, ax = plt.subplots(figsize=(16, 12) if figsize is None else figsize, dpi=dpi)
+    elif figsize is not None:
+        ax.figure.set_size_inches(figsize)
 
     plt.sca(ax)
     scatter = None
@@ -1010,17 +1545,22 @@ def visualize_reduction(embedding_coordinates,
     if color_mappings is not None:
         if cbar_type == 'discrete' and len(np.unique(color_mappings)) < 250:
             scatter = ax.scatter(embedding_coordinates[:, 0], embedding_coordinates[:, 1],
-                                 c=color_mappings, cmap=cmap, norm=norm, alpha=0.6)
+                                 c=plot_values, cmap=cmap, norm=norm, alpha=0.6 if alpha is None else alpha,
+                                 s=marker_size, marker=marker, edgecolors=edgecolor, linewidths=linewidth)
 
-            if show_colorbar and not global_colorbar:
-                add_discrete_colorbar(scatter, color_mappings, cbar_label, ax, cmap=cmap, dpi=dpi)
+            if show_colorbar and not global_colorbar and not show_legend:
+                add_discrete_colorbar(scatter, color_mappings, cbar_label, ax, cmap=cmap, dpi=dpi,
+                                      cbar_ticklabels=cbar_ticklabels, cbar_fontsize=cbar_fontsize,
+                                      cbar_tick_fontsize=cbar_tick_fontsize, font_family=font_family)
 
         if cbar_type == 'continous' and len(np.unique(color_mappings)) > 250:
             scatter = ax.scatter(embedding_coordinates[:, 0], embedding_coordinates[:, 1],
-                                 c=color_mappings, cmap=cmap, norm=norm, alpha=0.6)
+                                 c=plot_values, cmap=cmap, norm=norm, alpha=0.6 if alpha is None else alpha,
+                                 s=marker_size, marker=marker, edgecolors=edgecolor, linewidths=linewidth)
 
             if show_colorbar and not global_colorbar:
-                add_continuous_colorbar(scatter, color_mappings, cbar_label, ax, cmap=cmap, dpi=dpi)
+                add_continuous_colorbar(scatter, color_mappings, cbar_label, ax, cmap=cmap, dpi=dpi,
+                                        cbar_fontsize=cbar_fontsize, cbar_tick_fontsize=cbar_tick_fontsize, font_family=font_family)
 
     if color_mappings is None:
         if cbar_type == 'discrete':
@@ -1029,10 +1569,24 @@ def visualize_reduction(embedding_coordinates,
         values = np.arange(embedding_coordinates.shape[0])
 
         scatter = ax.scatter(embedding_coordinates[:, 0], embedding_coordinates[:, 1],
-                             c=values, cmap=cmap, norm=norm, alpha=0.6)
+                             c=values, cmap=cmap, norm=norm, alpha=0.6 if alpha is None else alpha,
+                             s=marker_size, marker=marker, edgecolors=edgecolor, linewidths=linewidth)
 
         if show_colorbar and not global_colorbar:
-            add_continuous_colorbar(scatter, values, cbar_label, ax, cmap=cmap, dpi=dpi)
+            add_continuous_colorbar(scatter, values, cbar_label, ax, cmap=cmap, dpi=dpi,
+                                    cbar_fontsize=cbar_fontsize, cbar_tick_fontsize=cbar_tick_fontsize, font_family=font_family)
+
+    if show_legend:
+        if norm is None:
+            scatter.set_array(category_ids)
+            scatter.set_norm(BoundaryNorm(np.arange(-0.5, len(categories) + 0.5), cmap.N))
+        legend_values = categories if norm is not None and not string_labels else np.arange(len(categories))
+        handles = [plt.Line2D([], [], linestyle='', marker='o' if marker is None else marker,
+                   color=scatter.cmap(scatter.norm(value)), alpha=scatter.get_alpha(),
+                   label=str(u if legend_labels is None else legend_labels[u]))
+                   for value, u in zip(legend_values, categories)]
+        ax.legend(handles=handles, title=legendtitle,
+                  loc='best' if legend_loc is None else legend_loc, fontsize=legend_fontsize)
 
     for spine in ax.spines.values():
         spine.set_visible(False)
@@ -1051,6 +1605,26 @@ def visualize_reduction(embedding_coordinates,
 
     ax.tick_params(axis='x', colors='black')
     ax.tick_params(axis='y', colors='black')
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        texts = [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]
+        if ax.get_legend() is not None:
+            texts += [ax.get_legend().get_title(), *ax.get_legend().get_texts()]
+        for text in texts:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.set_facecolor(facecolor)
+        ax.figure.set_facecolor(facecolor)
 
     # Create a single global colorbar for the parent figure
     if global_colorbar:
@@ -1073,10 +1647,17 @@ def visualize_reduction(embedding_coordinates,
 
             if cbar_label is not None:
                 cbar.set_label(cbar_label)
+            if cbar_fontsize is not None:
+                cbar.ax.xaxis.label.set_fontsize(cbar_fontsize)
+            if cbar_tick_fontsize is not None:
+                cbar.ax.tick_params(labelsize=cbar_tick_fontsize)
+            if font_family is not None:
+                for text in [cbar.ax.xaxis.label, *cbar.ax.get_xticklabels()]:
+                    text.set_fontfamily(font_family)
 
     if standalone:
         plt.tight_layout()
-        plt.savefig(savepath, dpi=dpi)
+        plt.savefig(savepath, dpi=dpi, format=file_format)
         plt.close()
 
     return
@@ -1093,7 +1674,12 @@ def rmsd_lineplots(pandasdf=None, title='RMSD plot',
                    cmap_is_colormap=True,
                    legendtitle='Cluster',
                    outfilepath=os.getcwd(),
-                   dpi=600):
+                   dpi=600,
+                   figsize=None, title_fontsize=None, label_fontsize=None,
+                   tick_fontsize=None, font_family=None, linewidth=None,
+                   linestyle=None, alpha=None, show_legend=None, legend_loc=None,
+                   legend_fontsize=None, legend_labels=None, xlim=None, ylim=None,
+                   facecolor=None, gridvisible=None, file_format=None):
     """
     Create a grouped line plot of RMSD (or similar metric) over a window variable.
 
@@ -1136,11 +1722,43 @@ def rmsd_lineplots(pandasdf=None, title='RMSD plot',
     dpi : int, default=600
         Dots-per-inch used when saving the figure.
 
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps (10, 8).
+    title_fontsize, label_fontsize, tick_fontsize : float or None, optional, default=None
+        Title, axis-label, and tick sizes; None keeps the existing sizes.
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, ticks, and legend.
+    linewidth : float or None, optional, default=None
+        Line width in points; None uses the Seaborn default.
+    linestyle : str or None, optional, default=None
+        Line style; None uses the Seaborn default.
+    alpha : float or None, optional, default=None
+        Line opacity; None uses the Seaborn default.
+    show_legend : bool or None, optional, default=None
+        Whether to show the group legend; None keeps it visible.
+    legend_loc : str or int or None, optional, default=None
+        Legend location; None keeps 'upper left' outside the axes.
+    legend_fontsize : float or None, optional, default=None
+        Legend text size; None uses the Matplotlib default.
+    legend_labels : dict or None, optional, default=None
+        Display labels keyed by raw grouping values; omitted keys keep their labels.
+        Requires a dictionary and show_legend not False.
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits; None keeps the existing limits.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    gridvisible : bool or None, optional, default=None
+        Grid visibility; None keeps the existing setting.
+    file_format : str or None, optional, default=None
+        Output format and extension, e.g. 'svg'; None keeps default saving.
+
     Returns
     -------
     None
         Saves the line plot and closes the figure.
     """
+    if legend_labels is not None and (not isinstance(legend_labels, dict) or show_legend is False):
+        raise ValueError("legend_labels requires a dictionary and a visible legend.")
     if cmap_is_colormap:
         n_colors = pandasdf[groupingvar].nunique()
         cmap = [cmap(i) for i in np.linspace(0, 1, n_colors)]
@@ -1148,13 +1766,19 @@ def rmsd_lineplots(pandasdf=None, title='RMSD plot',
     # if cmap_is_string, just pass it through (Seaborn handles it)
     # if both False, cmap will be used as-is
 
-    plt.figure(figsize=(10, 8))
+    plt.figure(figsize=figsize if figsize is not None else (10, 8))
+    line_kws = {key: value for key, value in
+                [('linewidth', linewidth), ('linestyle', linestyle), ('alpha', alpha)]
+                if value is not None}
+    if legend_labels is not None:
+        line_kws['legend'] = 'full'
     sns.lineplot(
         data=pandasdf,
         x=xgroupvar,
         y=ygroupvar,
         hue=groupingvar,
-        palette=cmap
+        palette=cmap,
+        **line_kws
     )
 
     ax = plt.gca()
@@ -1170,17 +1794,62 @@ def rmsd_lineplots(pandasdf=None, title='RMSD plot',
     # (optional) pretty integer labels if they’re whole numbers
     ax.set_xticklabels([str(int(x)) if float(x).is_integer() else f"{x:g}" for x in unique_x])
 
-    plt.legend(title=legendtitle, bbox_to_anchor=(1.0, 1), loc="upper left")
+    if show_legend is False:
+        if ax.get_legend() is not None:
+            ax.get_legend().remove()
+    else:
+        handles, labels = ax.get_legend_handles_labels()
+        if legend_labels is not None:
+            hue_values = pandasdf[groupingvar].dropna()
+            if isinstance(hue_values.dtype, pd.CategoricalDtype):
+                hue_values = hue_values.cat.categories
+            else:
+                hue_values = hue_values.unique()
+                if pd.api.types.is_numeric_dtype(hue_values.dtype) or all(
+                        isinstance(value, (int, float, np.number)) for value in hue_values):
+                    hue_values = np.sort(hue_values)
+            labels = [legend_labels.get(value, label) for value, label in zip(hue_values, labels)]
+        legend = plt.legend(handles, labels, title=legendtitle,
+                            bbox_to_anchor=(1.0, 1) if legend_loc is None else None,
+                            loc="upper left" if legend_loc is None else legend_loc,
+                            fontsize=legend_fontsize)
+        if font_family is not None:
+            for text in [legend.get_title(), *legend.get_texts()]:
+                text.set_fontfamily(font_family)
     plt.xlabel(xlab)
     plt.ylabel(ylab)
     plt.title(title)
-    plt.savefig(outfilepath + '_rmsdlineplot', dpi=dpi)
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.figure.set_facecolor(facecolor)
+        ax.set_facecolor(facecolor)
+    if gridvisible is not None:
+        ax.grid(visible=gridvisible)
+    plt.savefig(outfilepath + '_rmsdlineplot' + ('.' + file_format if file_format is not None else ''),
+                dpi=dpi, format=file_format)
     plt.close()
     return
 
 # Contour plots
 def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10, thresh=0, bw_adjust=.5,
-                            title=None, xlabel=None, ylabel=None, gridvisible=False, dpi=600):
+                            title=None, xlabel=None, ylabel=None, gridvisible=False, dpi=600,
+                            figsize=None, cmap=None, show_colorbar=None, cbar_label=None,
+                            title_fontsize=None, label_fontsize=None, tick_fontsize=None,
+                            font_family=None, xlim=None, ylim=None, facecolor=None,
+                            file_format=None):
     """
     Plot a density contour map over 2-D embedding coordinates and save to disk.
 
@@ -1213,6 +1882,26 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
     dpi : int, default=600
         Dots-per-inch used when saving the figure.
 
+    figsize : tuple of float or None, optional, default=None
+        Figure size in inches; None keeps the current figure size.
+    cmap : str or matplotlib.colors.Colormap or None, optional, default=None
+        Contour colormap; None keeps 'cividis'.
+    show_colorbar : bool or None, optional, default=None
+        Whether to show the density colorbar; None keeps it visible.
+    cbar_label : str or None, optional, default=None
+        Density colorbar label; None keeps it unlabeled.
+    title_fontsize, label_fontsize, tick_fontsize : float or None, optional, default=None
+        Title, axis-label, and tick sizes; None keeps the existing sizes.
+    font_family : str or None, optional, default=None
+        Font family for title, axis labels, and ticks.
+    xlim, ylim : tuple of float or None, optional, default=None
+        Axis limits; None keeps automatic limits.
+    facecolor : color or None, optional, default=None
+        Figure and axes background; None keeps the existing backgrounds.
+    file_format : str or None, optional, default=None
+        Output format, e.g. 'svg'; the supplied output path is unchanged.
+        None keeps default saving.
+
     Returns
     -------
     None
@@ -1224,16 +1913,19 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
     """
     outfile_path = outfile_path if outfile_path is not None else os.getcwd()
     gridvisible = gridvisible if gridvisible is not None else False
+    if figsize is not None:
+        plt.gcf().set_size_inches(figsize)
 
     sns.kdeplot(
         x=embeddingspace_coordinates[:, 0],
         y=embeddingspace_coordinates[:, 1],
         fill=True,
-        cmap="cividis",
+        cmap="cividis" if cmap is None else cmap,
         levels=levels,
         thresh=thresh,
         bw_adjust=bw_adjust,
-        cbar=True
+        cbar=True if show_colorbar is None else show_colorbar,
+        cbar_kws={'label': cbar_label} if cbar_label is not None else None
     )
 
     ax = plt.gca()
@@ -1246,8 +1938,25 @@ def contour_embedding_space(outfile_path, embeddingspace_coordinates, levels=10,
         plt.xlabel(xlabel)
     if ylabel:
         plt.ylabel(ylabel)
+    if title_fontsize is not None:
+        ax.title.set_fontsize(title_fontsize)
+    if label_fontsize is not None:
+        ax.xaxis.label.set_fontsize(label_fontsize)
+        ax.yaxis.label.set_fontsize(label_fontsize)
+    if tick_fontsize is not None:
+        ax.tick_params(labelsize=tick_fontsize)
+    if font_family is not None:
+        for text in [ax.title, ax.xaxis.label, ax.yaxis.label, *ax.get_xticklabels(), *ax.get_yticklabels()]:
+            text.set_fontfamily(font_family)
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    if facecolor is not None:
+        ax.figure.set_facecolor(facecolor)
+        ax.set_facecolor(facecolor)
 
     plt.grid(visible=gridvisible)
-    plt.savefig(outfile_path, dpi=dpi)
+    plt.savefig(outfile_path, dpi=dpi, format=file_format)
     plt.close()
     return

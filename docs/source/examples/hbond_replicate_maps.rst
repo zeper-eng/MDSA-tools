@@ -90,6 +90,24 @@ sampling metadata when using other arrays, including the short test trajectories
        xlabel="Frames", ylabel="Replicates", cbar_label="H-bond Count"
    )
 
+Use ``cbar_ticklabels`` for category display names without changing their colors.
+Supply every category as a mapping key, or a sequence in ``numpy.unique`` order.
+
+.. code-block:: python
+
+   state_names = {0: "No bonds", 1: "One bond", 2: "Two bonds"}
+   replicatemap_from_labels(
+       labels=[0, 1, 0, 2], frame_list=[2, 2],
+       savepath=os.path.join(outdir, "named_states"),
+       cbar_ticklabels=state_names, cbar_label="H-bond count",
+       figsize=(8, 3), marker_size=8, title="Named H-bond states", title_fontsize=16,
+   )
+
+The example writes ``named_states_replicate_map.png`` and returns ``None``; setting
+``file_format="svg"`` keeps the ``_replicate_map`` suffix with an ``.svg`` extension.
+For a legend instead of the colorbar, replace ``cbar_ticklabels`` with
+``legend_labels=state_names`` and optionally set ``legendtitle``.
+
 Notes
 -----
 
