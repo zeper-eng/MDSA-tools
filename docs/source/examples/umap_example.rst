@@ -143,6 +143,10 @@ Notes
 - **Subplots:** Pass ``ax`` to ``visualize_reduction`` to draw on existing axes.
   The caller then saves and closes the parent figure; ``savepath`` is ignored.
   Use ``show_colorbar=False`` to omit individual colorbars.
+- **Category ticks:** ``cbar_ticklabels`` changes display text, not tick density.
+  Discrete colorbars show all ticks up to 100 categories and every tenth tick above 100.
+  On compact figures, pass ``ax`` and set fewer ticks on ``ax.collections[-1].colorbar``.
+  Tick positions are zero-based indices into the sorted unique category values.
 - **Shared colorbar:** Create all subplot axes first, then pass ``global_colorbar=True``
   with the same ``norm`` and colormap for each panel. This suppresses individual bars
   and adds one horizontal bar per figure. ``global_colorbar_ticks`` and ``cbar_label``

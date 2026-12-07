@@ -323,7 +323,7 @@ def replicatemap_from_labels(labels, frame_list,
 
     font_family : str or None, optional, default=None
         Font family for title, axis labels, ticks, legend and colorbar.
-        None retains existing fonts.
+        None retains existing fonts. Existing text weights and styles are retained.
 
     marker_size : float or array-like or None, optional, default=None
         Marker area in points squared. None retains 1.
@@ -1392,6 +1392,8 @@ def visualize_reduction(embedding_coordinates,
     norm : matplotlib.colors.Normalize or None, default=None
         Normalization used to map color values to the colormap.
         If None, Matplotlib determines the normalization automatically.
+        Visible individual colorbars replace this normalization with their own.
+        Suppress individual colorbars or use a legend to retain the supplied norm.
         A shared normalization is required when global_colorbar is True.
 
     global_colorbar : bool, default=False
@@ -1418,7 +1420,7 @@ def visualize_reduction(embedding_coordinates,
 
     font_family : str or None, optional, default=None
         Font family for title, axis labels, ticks, legend and colorbar.
-        None retains existing fonts.
+        None retains existing fonts. Existing text weights and styles are retained.
 
     marker_size : float or array-like or None, optional, default=None
         Marker area in points squared. None retains the Matplotlib default.
