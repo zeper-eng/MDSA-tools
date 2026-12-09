@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "MDSA-tools"
-version = "1.2.2"
+version = "1.2.3"
 description = "The Weir Labs H-bond Systems Analyses modules!"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -18,6 +18,7 @@ classifiers = [
 
 dependencies = [
   "numpy",
+  "scipy",
   "pandas",
   "matplotlib",
   "seaborn",
@@ -27,7 +28,8 @@ dependencies = [
   "python-circos",
   "requests",
   "MDAnalysisData",
-  "setuptools>=68"
+  "setuptools>=68",
+  "colorcet"
 ]
 
 [project.optional-dependencies]
@@ -39,8 +41,12 @@ dev = [
 docs = [
   "sphinx>=8",
   "furo",
-  "myst-parser",   
-  "sphinx-copybutton"
+  "myst-parser",
+  "sphinx-copybutton",
+  "numpydoc",
+  "sphinx-design",
+  "sphinx-rtd-theme",
+  "renku-sphinx-theme"
 ]
 
 test = [

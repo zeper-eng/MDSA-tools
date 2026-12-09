@@ -231,7 +231,8 @@ def test_get_Circos_coordinates_and_mdcircos_graph(tmp_path):
 
 def test_bubbleplots_manifold_learning(tmp_path,analyzer):
     fillerdf=analyzer.perform_optimized_UMAP_local(max_neighbors=5,min_neighbors=2,eval_n=2)
-    vz.bubble_grid_manifoldlearning(fillerdf,tmp_path)
+    vz.bubble_grid_manifoldlearning(fillerdf,savepath=str(tmp_path/"sweep"))
+    assert (tmp_path/"sweep_umap_sweep.png").is_file()
 
 
 def test_visualize_reduction_shares_colorbar_across_subplots(tmp_path, small_embedding):

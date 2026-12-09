@@ -32,4 +32,8 @@ jobs:
         run: pip install pytest pytest-cov
 
       - name: Run tests
-        run: pytest -v --cov=mdsa_tools --cov-report=term-missing --cov-fail-under=75
+        run: |
+          cp -R tests "$RUNNER_TEMP/tests"
+          cd "$RUNNER_TEMP"
+          python -c "import mdsa_tools; print(mdsa_tools.__file__)"
+          python -m pytest tests -v --cov=mdsa_tools --cov-report=term-missing --cov-fail-under=75

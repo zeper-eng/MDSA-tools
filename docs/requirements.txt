@@ -1,4 +1,4 @@
-sphinx
+sphinx>=8
 furo
 numpydoc
 sphinx-rtd-theme

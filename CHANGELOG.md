@@ -1,5 +1,10 @@
 ## Theese changes are mainly for the pypi releases you can download the most recent version straight from github always
 
+# [1.2.3]-12-07-26
+ - Added optional controls for figure size, fonts, markers, legends, colorbars, and saved figures. Existing plotting defaults are preserved.
+ - Added display labels for legend and discrete colorbar categories, including string labels and nonconsecutive IDs.
+ - Updated docstrings, Sphinx examples, and the README quickstart to match current behavior.
+
 # [1.2.2]-
 Updates will be in bulletpoint form to match progress more accurately
  - Many small docs edits to readthedocs
